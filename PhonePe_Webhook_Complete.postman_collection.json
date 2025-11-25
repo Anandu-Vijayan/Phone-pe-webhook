@@ -1,0 +1,427 @@
+{
+	"info": {
+		"_postman_id": "phonepe-webhook-complete",
+		"name": "PhonePe Webhook API - Complete",
+		"description": "Complete Postman collection for PhonePe Webhook Integration API with SDK Validation\n\n📋 Setup Instructions:\n1. Import this collection into Postman\n2. Start your server: npm start (Terminal 1)\n3. Start ngrok: .\\ngrok\\ngrok.exe http 3000 (Terminal 2)\n4. Copy the ngrok URL from ngrok output\n5. Update 'ngrok_url' variable with your current ngrok URL\n6. Set 'base_url' to {{ngrok_url}} for testing with ngrok\n\n⚠️ IMPORTANT: Ngrok URL changes every restart! Update 'ngrok_url' variable each time.\n\n🔐 Authentication:\n- Username: phonepe_webhook\n- Password: webhookpass123\n\n📡 Webhook URL: {{base_url}}/webhook\n\n✅ All requests include:\n- Basic Authentication\n- PhonePe SDK validation headers\n- Ngrok headers\n- Test scripts for validation\n\n🔧 PhonePe SDK:\n- SDK credentials configured in .env\n- Automatic callback validation\n- Extracts orderId and state automatically\n\n💡 Quick Test:\n1. Set base_url = {{ngrok_url}}\n2. Run 'Health Check' request\n3. Should see: {\"status\":\"success\",...}\n4. If error: Check ngrok is running!",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "phonepe-webhook"
+	},
+	"item": [
+		{
+			"name": "Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						""
+					]
+				},
+				"description": "Health check endpoint to verify server status, database connection, and system metrics\n\n✅ Use this to test:\n- Server is running\n- MongoDB is connected\n- Ngrok tunnel is working\n\n💡 If you see ERR_NGROK_3200:\n- Make sure server is running: npm start\n- Make sure ngrok is running: .\\ngrok\\ngrok.exe http 3000\n- Update ngrok_url variable with new ngrok URL"
+			},
+			"response": []
+		},
+		{
+			"name": "Webhook",
+			"item": [
+				{
+					"name": "Receive Webhook",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Response has success field\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('success');",
+									"    pm.expect(jsonData.success).to.eql(true);",
+									"});",
+									"",
+									"pm.test(\"Response has id field\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('id');",
+									"    // Auto-save webhook ID to collection variable",
+									"    pm.collectionVariables.set('webhook_id', jsonData.id);",
+									"    console.log('✅ Webhook ID saved:', jsonData.id);",
+									"});",
+									"",
+									"pm.test(\"Response has orderId (if SDK validated)\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    if (jsonData.orderId) {",
+									"        pm.expect(jsonData).to.have.property('orderId');",
+									"        console.log('✅ Order ID:', jsonData.orderId);",
+									"    }",
+									"});",
+									"",
+									"pm.test(\"Response has state (if SDK validated)\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    if (jsonData.state) {",
+									"        pm.expect(jsonData).to.have.property('state');",
+									"        console.log('✅ State:', jsonData.state);",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "basic",
+							"basic": [
+								{
+									"key": "username",
+									"value": "{{webhook_username}}",
+									"type": "string"
+								},
+								{
+									"key": "password",
+									"value": "{{webhook_password}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "X-PhonePe-Authorization",
+								"value": "{{phonepe_authorization}}",
+								"type": "text",
+								"description": "PhonePe SDK authorization header (for SDK validation) - PhonePe sends this automatically"
+							},
+							{
+								"key": "X-VERIFY",
+								"value": "{{webhook_signature}}",
+								"type": "text",
+								"description": "PhonePe webhook signature (SHA256 hash) - Optional, for legacy validation"
+							},
+							{
+								"key": "ngrok-skip-browser-warning",
+								"value": "true",
+								"type": "text",
+								"description": "Required for ngrok free tier to bypass browser warning"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"type\": \"PG_ORDER_COMPLETED\",\n    \"payload\": {\n        \"orderId\": \"ORDER123456789\",\n        \"state\": \"COMPLETED\",\n        \"merchantId\": \"{{merchant_id}}\",\n        \"merchantTransactionId\": \"MT7850590068188104\",\n        \"amount\": 10000,\n        \"responseCode\": \"SUCCESS\",\n        \"paymentInstrument\": {\n            \"type\": \"UPI\",\n            \"utr\": \"UPI123456789012\",\n            \"pgTransactionId\": \"T123456789\",\n            \"pgServiceTransactionId\": \"ST123456789\",\n            \"bankTransactionId\": \"BT123456789\",\n            \"bankId\": \"HDFC\"\n        }\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/webhook",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"webhook"
+							]
+						},
+						"description": "Receive and process PhonePe webhook notifications with SDK validation.\n\n🔐 Authentication: Basic Auth required (username: phonepe_webhook, password: webhookpass123)\n\n✅ This endpoint:\n- Validates Basic Authentication\n- Applies rate limiting (100 req/15min)\n- Validates webhook payload\n- Uses PhonePe SDK for callback validation (if configured)\n- Extracts orderId and state automatically\n- Saves data to MongoDB\n- Returns success response with document ID, orderId, and state\n\n📝 PhonePe SDK Validation:\n- Validates using PhonePe's official SDK\n- Requires X-PhonePe-Authorization header (PhonePe sends this)\n- Automatically extracts orderId and state from validated callback\n\n📝 The webhook_id is automatically saved to collection variable for use in 'Get Webhook by ID' request."
+					},
+					"response": []
+				},
+				{
+					"name": "Receive Webhook - Payment Failure",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "X-VERIFY",
+								"value": "{{webhook_signature}}",
+								"type": "text"
+							},
+							{
+								"key": "ngrok-skip-browser-warning",
+								"value": "true",
+								"type": "text",
+								"description": "Required for ngrok free tier to bypass browser warning"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"type\": \"PG_ORDER_FAILED\",\n    \"payload\": {\n        \"orderId\": \"ORDER123456790\",\n        \"state\": \"FAILED\",\n        \"merchantId\": \"{{merchant_id}}\",\n        \"merchantTransactionId\": \"MT7850590068188105\",\n        \"amount\": 5000,\n        \"responseCode\": \"PAYMENT_ERROR\",\n        \"errorCode\": \"INSUFFICIENT_BALANCE\",\n        \"errorMessage\": \"Insufficient balance in account\"\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/webhook",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"webhook"
+							]
+						},
+						"description": "Example webhook payload for payment failure scenario"
+					},
+					"response": []
+				},
+				{
+					"name": "Receive Webhook - Pending Payment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							},
+							{
+								"key": "X-VERIFY",
+								"value": "{{webhook_signature}}",
+								"type": "text"
+							},
+							{
+								"key": "ngrok-skip-browser-warning",
+								"value": "true",
+								"type": "text",
+								"description": "Required for ngrok free tier to bypass browser warning"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"type\": \"PG_ORDER_PENDING\",\n    \"payload\": {\n        \"orderId\": \"ORDER123456791\",\n        \"state\": \"PENDING\",\n        \"merchantId\": \"{{merchant_id}}\",\n        \"merchantTransactionId\": \"MT7850590068188106\",\n        \"amount\": 7500,\n        \"responseCode\": \"PENDING\"\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/webhook",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"webhook"
+							]
+						},
+						"description": "Example webhook payload for pending payment scenario"
+					},
+					"response": []
+				}
+			],
+			"description": "Webhook endpoints for receiving PhonePe payment notifications"
+		},
+		{
+			"name": "Webhook Data",
+			"item": [
+				{
+					"name": "Get All Webhooks",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Response has success field\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('success');",
+									"    pm.expect(jsonData.success).to.eql(true);",
+									"});",
+									"",
+									"pm.test(\"Response has pagination\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('pagination');",
+									"});",
+									"",
+									"pm.test(\"Response has data array\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('data');",
+									"    pm.expect(jsonData.data).to.be.an('array');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/webhook/data?page=1&limit=50",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"webhook",
+								"data"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1",
+									"description": "Page number (default: 1)"
+								},
+								{
+									"key": "limit",
+									"value": "50",
+									"description": "Items per page (default: 50, max: 100)"
+								}
+							]
+						},
+						"description": "Retrieve all webhook data with pagination. Returns webhooks sorted by creation date (newest first)."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Webhook by ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Response has success field\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('success');",
+									"});",
+									"",
+									"pm.test(\"Response has data object\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('data');",
+									"    pm.expect(jsonData.data).to.be.an('object');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/webhook/data/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"webhook",
+								"data",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{webhook_id}}",
+									"description": "MongoDB document ID"
+								}
+							]
+						},
+						"description": "Retrieve a specific webhook by its MongoDB document ID. Use the ID returned from the webhook POST response."
+					},
+					"response": []
+				}
+			],
+			"description": "Endpoints for retrieving stored webhook data"
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Auto-check if using ngrok URL",
+					"const baseUrl = pm.collectionVariables.get('base_url');",
+					"const ngrokUrl = pm.collectionVariables.get('ngrok_url');",
+					"",
+					"if (baseUrl && baseUrl.includes('ngrok') && (!ngrokUrl || ngrokUrl === 'https://phlegmatic-sebacic-marie.ngrok-free.dev')) {",
+					"    console.log('⚠️  Warning: Using ngrok URL. Make sure ngrok is running and ngrok_url variable is updated!');",
+					"}"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "{{ngrok_url}}",
+			"type": "string",
+			"description": "Base URL for API - Use {{ngrok_url}} for ngrok testing OR http://localhost:3000 for local testing. Update ngrok_url variable first!"
+		},
+		{
+			"key": "ngrok_url",
+			"value": "https://phlegmatic-sebacic-marie.ngrok-free.dev",
+			"type": "string",
+			"description": "⚠️ UPDATE THIS! Your current ngrok public URL - Changes every time you restart ngrok. Get new URL from: .\\ngrok\\ngrok.exe http 3000 output"
+		},
+		{
+			"key": "webhook_username",
+			"value": "phonepe_webhook",
+			"type": "string",
+			"description": "Basic Authentication username for webhook endpoint (REQUIRED)"
+		},
+		{
+			"key": "webhook_password",
+			"value": "webhookpass123",
+			"type": "string",
+			"description": "Basic Authentication password for webhook endpoint (REQUIRED)"
+		},
+		{
+			"key": "phonepe_authorization",
+			"value": "",
+			"type": "string",
+			"description": "PhonePe SDK authorization header - PhonePe sends this automatically in webhook requests (leave empty for testing, PhonePe will provide this)"
+		},
+		{
+			"key": "merchant_id",
+			"value": "your_merchant_id",
+			"type": "string",
+			"description": "Your PhonePe merchant ID (optional - only if you have PhonePe credentials)"
+		},
+		{
+			"key": "webhook_signature",
+			"value": "",
+			"type": "string",
+			"description": "PhonePe webhook signature (SHA256 hash) - Optional, only needed for production signature verification"
+		},
+		{
+			"key": "webhook_id",
+			"value": "",
+			"type": "string",
+			"description": "MongoDB document ID - Auto-populated after successful webhook creation (used in Get Webhook by ID request)"
+		}
+	]
+}
+
